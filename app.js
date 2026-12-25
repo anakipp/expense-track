@@ -218,7 +218,7 @@ async function syncOnce() {
   const batch = data.ops.filter(op => !op.error).slice(0, BATCH_SIZE);
   const needed = categoriesInUse();
   const seeds = data.localCats.map(c => ({ ...c, needed: needed.has(c.id) }));
-  const reply = await callScript({ action: "sync", ops: batch, seeds });
+  const reply = await callScript({ action: "sync", ops: batch, seeds, have: data.base.version });
 
   const results = new Map(reply.results.map(r => [r.opId, r]));
   if (batch.some(op => !results.has(op.opId))) throw new Error("the reply was incomplete");
@@ -227,9 +227,10 @@ async function syncOnce() {
     const result = results.get(op.opId);
     if (result) op.error = result.error || "refused";
   }
-  data.base = { entries: reply.entries, categories: reply.categories };
+  // The script leaves the list out when it is the same as the one kept here.
+  if (!reply.unchanged) data.base = { entries: reply.entries, categories: reply.categories, version: reply.version };
   // Keep a starter category only if a change made during this sync uses it.
-  const known = new Set(reply.categories.map(c => c.id));
+  const known = new Set(data.base.categories.map(c => c.id));
   const stillNeeded = categoriesInUse();
   data.localCats = data.localCats.filter(c => !known.has(c.id) && stillNeeded.has(c.id));
   data.lastSync = new Date().toISOString();
