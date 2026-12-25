@@ -67,6 +67,7 @@ let state = {
 const DATA_KEY = "expense_tracker_v3";
 const LINK_KEY = "expense_tracker_link";
 const OLD_KEY = "expense_tracker_v2";
+const THEME_KEY = "expense_tracker_theme";
 
 function readJson(key) {
   try { return JSON.parse(localStorage.getItem(key)); }
@@ -400,6 +401,25 @@ function segments(totals, whole) {
 }
 
 //==================================================================
+// DAY AND NIGHT
+//==================================================================
+// The button shows the mode it switches to.
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/>';
+const MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>';
+
+function isDay() { return document.documentElement.dataset.theme === "day"; }
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme === "day" ? "day" : "night";
+  document.querySelector('meta[name="theme-color"]').content = isDay() ? "#ffffff" : "#000000";
+}
+function switchTheme() {
+  applyTheme(isDay() ? "night" : "day");
+  try { localStorage.setItem(THEME_KEY, JSON.stringify(document.documentElement.dataset.theme)); }
+  catch (e) { console.warn("Could not save the mode", e); }
+  refresh();
+}
+
+//==================================================================
 // TRACK
 //==================================================================
 function renderTrack() {
@@ -422,9 +442,14 @@ function renderTrack() {
   app.innerHTML = `
     <div class="header">
       ${syncBadge()}
-      <button class="gear" id="settingsBtn" aria-label="Settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
-      </button>
+      <div class="buttons">
+        <button class="gear" id="themeBtn" aria-label="${isDay() ? "Switch to night mode" : "Switch to day mode"}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${isDay() ? MOON : SUN}</svg>
+        </button>
+        <button class="gear" id="settingsBtn" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+        </button>
+      </div>
     </div>
     <div class="view">
       <div class="month-label">${monthLabel(ym)}</div>
@@ -437,6 +462,7 @@ function renderTrack() {
   `;
 
   document.getElementById("addCatBtn").onclick = () => openCategoryEditor(null);
+  document.getElementById("themeBtn").onclick = switchTheme;
   document.getElementById("settingsBtn").onclick = () => openOverlay("settings");
   document.querySelectorAll("[data-cat]").forEach(b => { b.onclick = () => openNewEntry(b.dataset.cat); });
   document.querySelectorAll("[data-menu]").forEach(b => { b.onclick = () => openCategoryActions(b.dataset.menu); });
@@ -495,7 +521,7 @@ function renderEntrySheet() {
   return `
     <div class="sheet open" id="entrySheet">
       <div class="entry-header">
-        <div class="entry-cat-name" style="color:${catColor(cat)}">${editing ? "Edit expense" : escapeHtml(catName(cat))}</div>
+        <div class="entry-cat-name" style="--cat:${catColor(cat)}">${editing ? "Edit expense" : escapeHtml(catName(cat))}</div>
         <button class="close-btn" id="closeEntry" aria-label="Close">✕</button>
       </div>
       ${error ? `<div class="note error">Not saved to your sheet: ${escapeHtml(error)}</div>` : ""}
@@ -729,7 +755,7 @@ function eraseThisPhone() {
   const n = data.ops.length;
   const lost = n ? `${n} change${n === 1 ? " is" : "s are"} not in your sheet yet and will be lost for good. ` : "";
   if (!confirm(lost + "Erase the expenses, address and passcode from this phone? Your Google Sheet is not changed.")) return;
-  for (const key of [DATA_KEY, LINK_KEY, OLD_KEY]) localStorage.removeItem(key);
+  for (const key of [DATA_KEY, LINK_KEY, OLD_KEY, THEME_KEY]) localStorage.removeItem(key);
   location.reload();
 }
 function bindSettings() {
@@ -961,6 +987,7 @@ function toast(msg) {
 // INIT
 //==================================================================
 function start() {
+  applyTheme(readJson(THEME_KEY));
   loadLocal();
   rebuild();
   render();
